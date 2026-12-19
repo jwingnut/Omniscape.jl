@@ -10,6 +10,7 @@ In-memory method:
         resistance::MissingArray{Number, 2};
         reclass_table = MissingArray{Float64, 2}(undef, 1, 2),
         source_strength = source_from_resistance(resistance, cfg, reclass_table),
+        target_strength = nothing,
         condition1 = MissingArray{Float64, 2}(undef, 1, 1),
         condition2 = MissingArray{Float64, 2}(undef, 1, 1),
         condition1_future = MissingArray{Float64, 2}(undef, 1, 1),
@@ -54,6 +55,12 @@ to replace them with infinite resistance (NoData).
 required if `source_from_resistance` in `cfg` is set to "false"
 (the default value).
 
+**`target_strength`**: Optional. A 2D, north-oriented array (with size equal to
+`size(resistance)`) of target strength values. If provided, target pixels and
+their strengths (the current injected in each moving window solve) are taken
+from `target_strength`, and the source pixels in each moving window from
+`source_strength`. If `nothing` (the default), both come from `source_strength`.
+
 **`condition1`**: Optional. Required if `conditional` in`cfg` is set to "true".
 A 2D, north-oriented array (with size equal to `size(resistance)`). See
 [Climate Connectivity](@ref) and [Conditional Connectivity Options](@ref) for
@@ -97,6 +104,7 @@ function run_omniscape(
         resistance::MissingArray{T, 2} where T <: Number;
         reclass_table::Union{Nothing, MissingArray{T, 2} where T <: Number} = nothing,
         source_strength::MissingArray{T, 2} where T <: Number = source_from_resistance(resistance, cfg, reclass_table),
+        target_strength::Union{Nothing, MissingArray{T, 2} where T <: Number} = nothing,
         condition1::Union{Nothing, MissingArray{T, 2} where T <: Number} = nothing,
         condition2::Union{Nothing, MissingArray{T, 2} where T <: Number} = nothing,
         condition1_future::Union{Nothing, MissingArray{T, 2} where T <: Number} = nothing,
@@ -198,8 +206,13 @@ function run_omniscape(
     cs_cfg = Circuitscape.init_config()
     Circuitscape.update!(cs_cfg, cs_cfg_dict)
 
-    ## Calculate targets
-    targets = get_targets(source_strength,
+    ## Calculate targets: from target_strength if given (sources stay as given in
+    ## source_strength), otherwise from source_strength
+    if target_strength !== nothing && size(target_strength) != size(source_strength)
+        @error("target_strength must have the same size as source_strength")
+        return
+    end
+    targets = get_targets(target_strength === nothing ? source_strength : target_strength,
                           int_arguments,
                           precision)
 
@@ -491,6 +504,20 @@ function run_omniscape(path::String)
         source_strength = source_from_resistance(resistance, cfg, reclass_table)
     end
 
+    ## Load target strengths (optional): target pixels and their strengths come
+    ## from this raster instead of the source strength raster
+    if cfg["target_file"] != ""
+        targets_raster = read_raster("$(cfg["target_file"])", precision)
+        target_strength = targets_raster[1]
+        check_raster_alignment(resistance_raster, targets_raster,
+                               "resistance_file", "target_file",
+                               allow_different_projections) && return
+        targets_raster = nothing
+        target_strength[ismissing.(target_strength)] .= 0.0
+    else
+        target_strength = nothing
+    end
+
     ## Load condition rasters
     if os_flags.conditional
         condition1_raster = read_raster("$(cfg["condition1_file"])", precision)
@@ -575,6 +602,7 @@ function run_omniscape(path::String)
         cfg,
         resistance;
         source_strength = source_strength,
+        target_strength = target_strength,
         condition1 = condition1,
         condition2 = condition2,
         condition1_future = condition1_future,

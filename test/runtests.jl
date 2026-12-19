@@ -198,3 +198,25 @@ rm("test6", recursive = true)
 rm("test_reclass", recursive = true)
 
 end
+@testset "target_strength (separate sources and targets)" begin
+cfg_t = Dict{String, String}("radius" => "15", "block_size" => "1",
+                             "resistance_is_conductance" => "true",
+                             "source_from_resistance" => "false",
+                             "calc_normalized_current" => "false",
+                             "calc_flow_potential" => "false", "correct_artifacts" => "false",
+                             "parallelize" => "false", "solver" => "cholmod",
+                             "project_name" => "target_test")
+# 1 x 20 corridor in the middle row of a 31 x 50 grid (no window touches the edge)
+g = Array{Union{Missing, Float64}}(missing, 31, 50); g[16, 16:35] .= 1.0
+s = Array{Union{Missing, Float64}}(zeros(31, 50)); s[16, 21] = 1.0; s[16, 31] = 3.0
+# Same raster for targets and sources: identical to the default
+@test Omniscape.arrays_equal(run_omniscape(cfg_t, g; source_strength = s),
+                             run_omniscape(cfg_t, g; source_strength = s, target_strength = s))
+# Source only at pixel 21, target only at pixel 31 with strength 2: one solve,
+# 2 amps injected at pixel 21, so 2 amps on every pixel between them
+sr = Array{Union{Missing, Float64}}(zeros(31, 50)); sr[16, 21] = 1.0
+tg = Array{Union{Missing, Float64}}(zeros(31, 50)); tg[16, 31] = 2.0
+c = run_omniscape(cfg_t, g; source_strength = sr, target_strength = tg)
+@test c[16, 26] ≈ 2.0
+@test c[16, 18] ≈ 0.0 atol = 1e-12
+end

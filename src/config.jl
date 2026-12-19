@@ -4,6 +4,7 @@ function init_cfg()
     cfg["resistance_file"] = ""
     cfg["resistance_is_conductance"] = "false"
     cfg["source_file"] = ""
+    cfg["target_file"] = ""
     cfg["project_name"] = "(filename prefix for project)"
 
     cfg["parallelize"] = "true"
