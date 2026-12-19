@@ -358,26 +358,14 @@ function solve_target!(
     end
 
     if os_flags.correct_artifacts && !(int_arguments["block_size"] == 1)
-        lowerxcut = 1
-        upperxcut = size(correction_array, 2)
-        lowerycut = 1
-        upperycut = size(correction_array, 1)
-
-        if target.x_coord > int_arguments["ncols"] - (int_arguments["radius"] + int_arguments["buffer"])
-            upperxcut = upperxcut - (upperxcut - grid_size[2])
-        end
-
-        if target.x_coord < int_arguments["radius"] + int_arguments["buffer"] + 1
-            lowerxcut = upperxcut - grid_size[2] + 1
-        end
-
-        if target.y_coord > int_arguments["nrows"] - (int_arguments["radius"] + int_arguments["buffer"])
-            upperycut = upperycut - (upperycut - grid_size[1])
-        end
-
-        if target.y_coord < int_arguments["radius"] + int_arguments["buffer"] + 1
-            lowerycut = upperycut - grid_size[1] + 1
-        end
+        # The window covers raster columns max(x - d, 1):min(x + d, ncols) and the
+        # correction array is indexed from x - d (d = radius + buffer). This also
+        # holds when the window is cut off on both sides (raster narrower than 2d + 1).
+        d = int_arguments["radius"] + int_arguments["buffer"]
+        lowerxcut = max(1, d - target.x_coord + 2)
+        upperxcut = lowerxcut + grid_size[2] - 1
+        lowerycut = max(1, d - target.y_coord + 2)
+        upperycut = lowerycut + grid_size[1] - 1
 
         correction_array2 = correction_array[lowerycut:upperycut,
                                              lowerxcut:upperxcut]

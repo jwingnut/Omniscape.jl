@@ -109,6 +109,24 @@ end
 @test run_omniscape("input/bad_comparison2.ini") === nothing
 end
 
+@testset "artifact correction for windows clipped on both sides" begin
+# 15 x 12 raster, radius 8, block_size 3: the windows of the targets in columns 5 and 8
+# are clipped on the left and the right. NoData columns on the right (no conductance,
+# no sources; 12 is a multiple of block_size, so no target is added) must not change the map.
+g = Array{Union{Missing, Float64}}(fill(1.0, 15, 12))
+s = Array{Union{Missing, Float64}}(zeros(15, 12)); s[8, 2] = 1.0; s[8, 5] = 2.0; s[8, 8] = 3.0; s[5, 11] = 1.0
+pad(x, v) = hcat(x, Array{Union{Missing, Float64}}(fill(v, 15, 12)))
+mktempdir() do dir # run_omniscape creates the project folder even with write_outputs = false
+    cfg = Dict{String, String}("radius" => "8", "block_size" => "3", "correct_artifacts" => "true",
+        "resistance_is_conductance" => "true", "calc_normalized_current" => "false",
+        "calc_flow_potential" => "false", "parallelize" => "false", "solver" => "cholmod",
+        "project_name" => joinpath(dir, "slice_test"))
+    a = run_omniscape(cfg, g; source_strength = s)
+    b = run_omniscape(cfg, pad(g, missing); source_strength = pad(s, 0.0))[:, 1:12]
+    @test maximum(abs.(coalesce.(a, 0.0) .- coalesce.(b, 0.0))) < 1e-8
+end
+end
+
 @testset "run_omnsicape()" begin
 ### Tests for run_omniscape()
 l, f, p = run_omniscape("input/config4a.ini")
