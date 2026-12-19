@@ -131,6 +131,7 @@ function run_omniscape(
     int_arguments["radius"] = Int64(round(parse(Float64, cfg["radius"])))
     int_arguments["buffer"] = Int64(round(parse(Float64, cfg["buffer"])))
     int_arguments["n_conditions"] = Int64(round(parse(Float64, cfg["n_conditions"])))
+    int_arguments["conditional_full_strength"] = cfg["conditional_full_strength"] in TRUELIST ? 1 : 0
 
     ## Parse other arguments
     compare_to_future = lowercase(cfg["compare_to_future"])

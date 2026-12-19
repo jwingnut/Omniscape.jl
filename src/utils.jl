@@ -194,6 +194,14 @@ function get_source(
                              xlower_buffered,
                              xupper_buffered
                              )
+        # Optionally inject the full target strength, divided among the source
+        # pixels that meet the condition, instead of only their share of it.
+        if get(arguments, "conditional_full_strength", 0) == 1
+            kept = sum(source_subset[coalesce.(source_subset .> 0, false)])
+            if kept > 0
+                source_subset[coalesce.(source_subset .> 0, false)] .*= target.amps / kept
+            end
+        end
     end
     source_subset
 end

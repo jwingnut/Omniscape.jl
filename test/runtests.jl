@@ -198,3 +198,36 @@ rm("test6", recursive = true)
 rm("test_reclass", recursive = true)
 
 end
+
+@testset "conditional_full_strength" begin
+# One road of conductance 1 (row 27, columns 20-60) in an otherwise NoData raster,
+# far enough from the top/left edge that no window is cut there. Sources: 1 at
+# column 30, 1 at column 40, 2 at column 50. Condition 1 is the column index; a
+# source is kept for a target if its column is >= the target's column.
+#   target 30: keeps 40 and 50 (all of its window), injects 1 either way;
+#   target 40: keeps only 50; default injects 1 * 2/3, full strength injects 1;
+#   target 50: keeps nothing, injects 0 either way.
+# Current at column 45 = 2/3 (from target 30) + current of target 40.
+nr, nc = 53, 90
+g = Array{Union{Missing, Float64}}(missing, nr, nc); g[27, 20:60] .= 1.0
+s = Array{Union{Missing, Float64}}(zeros(nr, nc))
+s[27, 30] = 1.0; s[27, 40] = 1.0; s[27, 50] = 2.0
+cond = Array{Union{Missing, Float64}}(repeat(collect(1.0:nc)', nr))
+cfg = Dict{String, String}("radius" => "25", "block_size" => "1",
+                           "resistance_is_conductance" => "true",
+                           "source_from_resistance" => "false",
+                           "calc_normalized_current" => "false",
+                           "calc_flow_potential" => "false", "parallelize" => "false",
+                           "solver" => "cholmod", "project_name" => "cond_full_test",
+                           "conditional" => "true", "n_conditions" => "1",
+                           "comparison1" => "within", "condition1_lower" => "0",
+                           "condition1_upper" => "1000")
+default = run_omniscape(cfg, g; source_strength = s, condition1 = cond)
+full = run_omniscape(merge(cfg, Dict("conditional_full_strength" => "true")), g;
+                     source_strength = s, condition1 = cond)
+@test default[27, 35] ≈ 1.0
+@test full[27, 35] ≈ 1.0
+@test default[27, 45] ≈ 4 / 3
+@test full[27, 45] ≈ 5 / 3
+foreach(d -> rm(d, recursive = true), filter(d -> startswith(d, "cond_full_test"), readdir()))
+end

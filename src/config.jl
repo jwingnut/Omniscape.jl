@@ -33,6 +33,7 @@ function init_cfg()
 
     cfg["conditional"] = "false"
     cfg["n_conditions"] = "1"
+    cfg["conditional_full_strength"] = "false"
     cfg["compare_to_future"] = "none"
     cfg["condition1_file"] = ""
     cfg["condition2_file"] = ""

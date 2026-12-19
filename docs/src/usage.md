@@ -171,6 +171,8 @@ Example reclass_table.txt:
 
 **`n_conditions`:** One of 1, 2. Defaults to 1. The number of conditions to use for conditional source/target matching.
 
+**`conditional_full_strength`:** One of true, false. Defaults to false. In each moving window solve, the target's strength is first divided among all source pixels in the window, and source pixels that do not meet the conditions are then removed, so the target injects only the share of its strength held by the matching sources. If true, the target's full strength is divided among the matching source pixels instead (in proportion to their source strength). A target with no matching source injects no current either way.
+
 *If `n_conditions` = 1:*
 
 **`condition1_file`:** The file path to the data representing condition one in present day. Only needed if `conditional` = true. Must be an ASCII or GeoTIFF. This raster must have the same dimensions as `resistance_file`, and it is recommended that it also has the exact same projection to ensure proper alignment. Ensure that every pixel in the source strength raster has a corresponding value (not NoData) in `condition1_file`.
