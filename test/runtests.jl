@@ -109,6 +109,23 @@ end
 @test run_omniscape("input/bad_comparison2.ini") === nothing
 end
 
+@testset "target block exclusion at the top/left edge" begin
+# 1 x 20 corridor in the first raster row; sources 1 and 3 are each other's target,
+# so the current between them is 1 + 3. Every window is cut at the top edge.
+g = Array{Union{Missing, Float64}}(fill(1.0, 1, 20))
+s = Array{Union{Missing, Float64}}(zeros(1, 20)); s[1, 6] = 1.0; s[1, 16] = 3.0
+mktempdir() do dir # run_omniscape creates the project folder even with write_outputs = false
+    for buffer in ("0", "2")
+        cfg = Dict{String, String}("radius" => "15", "block_size" => "1", "buffer" => buffer,
+            "resistance_is_conductance" => "true", "correct_artifacts" => "false",
+            "calc_normalized_current" => "false", "calc_flow_potential" => "false",
+            "parallelize" => "false", "solver" => "cholmod",
+            "project_name" => joinpath(dir, "edge_test"))
+        @test run_omniscape(cfg, g; source_strength = s)[1, 11] ≈ 4.0
+    end
+end
+end
+
 @testset "run_omnsicape()" begin
 ### Tests for run_omniscape()
 l, f, p = run_omniscape("input/config4a.ini")

@@ -157,11 +157,17 @@ function get_source(
     # Replace nodata vals with 0s
     source_subset[ismissing.(source_subset)] .= 0.0
 
-    # Set any sources inside target block to 0
-    xlower_sub = (radius + buffer  + 1) - block_radius
-    xupper_sub = min((radius + buffer  + 1)  + block_radius, ncols)
-    ylower_sub = (radius + buffer + 1)  - block_radius
-    yupper_sub = min((radius + buffer  + 1)  + block_radius, nrows)
+    # Set any sources inside target block to 0. The target sits at
+    # min(radius + 1, coord) in the window that clip() truncates at the top/left
+    # raster edge, plus the buffer columns/rows actually added above.
+    left_pad = buffer > 0 ? max(0, min(buffer, target.x_coord - radius - 1)) : 0
+    top_pad = buffer > 0 ? max(0, min(buffer, target.y_coord - radius - 1)) : 0
+    x_center = min(radius + 1, target.x_coord) + left_pad
+    y_center = min(radius + 1, target.y_coord) + top_pad
+    xlower_sub = max(x_center - block_radius, 1)
+    xupper_sub = min(x_center + block_radius, size(source_subset, 2))
+    ylower_sub = max(y_center - block_radius, 1)
+    yupper_sub = min(y_center + block_radius, size(source_subset, 1))
 
     source_subset[ylower_sub:yupper_sub, xlower_sub:xupper_sub] .= 0
 
